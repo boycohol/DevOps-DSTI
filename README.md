@@ -65,3 +65,12 @@ uv run mypy            # types
 Tests use the `userapi_test` database, which they create if missing, never the development one.
 To use another server, set `TEST_DATABASE_URL`; the database name must end in `_test`.
 Add `--no-cov` when running a single test file.
+
+GitHub Actions runs these checks on every pull request and every push to `main`
+([workflow](.github/workflows/ci.yml)). It also checks the locked dependencies for known
+vulnerabilities:
+
+```sh
+uv export --locked --no-emit-project --output-file /tmp/requirements.txt
+uvx pip-audit@2.10.1 --require-hashes --disable-pip -r /tmp/requirements.txt
+```
