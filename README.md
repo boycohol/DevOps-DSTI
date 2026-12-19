@@ -35,6 +35,7 @@ uv run python -m userapi
 | `DELETE /users/{username}` | Deletes permanently: 204, or 404 |
 | `GET /health/live` | 200 while the process runs; never contacts the database |
 | `GET /health/ready` | 200, or 503 while the database is unreachable |
+| `GET /metrics` | Request counts and durations in the Prometheus text format. See below |
 | `GET /docs` | Swagger UI |
 
 `GET /users` takes these optional parameters:
@@ -44,6 +45,11 @@ uv run python -m userapi
 | `limit` | Page size, 1 to 100. Default `20` |
 | `offset` | Number of Users to skip. Default `0` |
 | `search` | Keeps Users whose Username, Email, first name or last name contains this text, ignoring letter case |
+
+`GET /metrics` publishes `http_requests_total` by `method`, `route` and `status`, and the
+`http_request_duration_seconds` histogram by `method` and `route`. `route` is the template, such
+as `/users/{username}`, or `unmatched`; a non-standard `method` is `other`. The numbers start from
+zero when the application starts.
 
 The application has no access control and listens on all interfaces. Do not expose it publicly.
 

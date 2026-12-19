@@ -4,10 +4,12 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from sqlalchemy.orm import Session
 
 from userapi import service
 from userapi.db import Database
+from userapi.metrics import Metrics
 from userapi.models import User
 from userapi.schemas import (
     NewUser,
@@ -22,6 +24,7 @@ health = APIRouter(prefix="/health", tags=["health"])
 
 
 users = APIRouter(prefix="/users", tags=["users"])
+monitoring = APIRouter(tags=["monitoring"])
 
 
 def database_session(request: Request) -> Iterator[Session]:
@@ -142,3 +145,14 @@ async def ready(request: Request, response: Response) -> dict[str, str]:
         return {"status": "ready"}
     response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
     return {"status": "not ready"}
+
+
+# async and without the database, so it still answers when the database is down.
+@monitoring.get(
+    "/metrics",
+    response_class=Response,
+    responses={200: {"content": {CONTENT_TYPE_LATEST: {}}, "description": "Prometheus text"}},
+)
+async def publish_metrics(request: Request) -> Response:
+    metrics: Metrics = request.app.state.metrics
+    return Response(generate_latest(metrics.registry), media_type=CONTENT_TYPE_LATEST)
