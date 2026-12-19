@@ -1,0 +1,7 @@
+.venv/
+.vagrant/
+.claude/settings.local.json
+.DS_Store
+CLAUDE.md
+.scratch/
+docs/agents/
