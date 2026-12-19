@@ -3,13 +3,13 @@ from collections.abc import Iterator
 from typing import Any
 
 import psycopg
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, make_url
 from sqlalchemy.orm import Session
 
 # Seconds a readiness probe waits before calling the database unreachable.
 PROBE_TIMEOUT = 3
 # Seconds a request waits for a new connection. libpq would otherwise wait for minutes.
-CONNECT_TIMEOUT = 5
+DEFAULT_OPTIONS = {"connect_timeout": 5}
 
 
 class Database:
@@ -17,9 +17,9 @@ class Database:
 
     def __init__(self, url: str) -> None:
         # pre_ping replaces pooled connections that a database restart has broken.
-        self._engine = create_engine(
-            url, pool_pre_ping=True, connect_args={"connect_timeout": CONNECT_TIMEOUT}
-        )
+        # A connect_timeout in the address wins over ours.
+        options = {} if "connect_timeout" in make_url(url).query else DEFAULT_OPTIONS
+        self._engine = create_engine(url, pool_pre_ping=True, connect_args=options)
         _, self._parameters = self._engine.dialect.create_connect_args(self._engine.url)
         self._probes: set[asyncio.Task[bool]] = set()
 

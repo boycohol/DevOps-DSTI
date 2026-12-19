@@ -1,3 +1,4 @@
+import json
 import socket
 import threading
 import time
@@ -99,6 +100,32 @@ def test_an_unknown_username_returns_404(client: TestClient, username: str) -> N
     assert response.json() == {"detail": "User not found"}
 
 
+# JSON that parses but holds values which cannot be written back out in an error response.
+@pytest.mark.parametrize(
+    ("member", "loc"),
+    [
+        (r'"firstname": "\ud800"', ["body", "firstname"]),
+        (r'"username": "\ud800"', ["body", "username"]),
+        (r'"email": "ada@ex\ud800.com"', ["body", "email"]),
+        ('"lastname": NaN', ["body", "lastname"]),
+        ('"lastname": 1e999', ["body", "lastname"]),
+        ('"age": NaN', ["body", "age"]),
+        # Pydantic leaves a key it cannot represent out of the location.
+        (r'"\ud800": 1', ["body"]),
+    ],
+)
+def test_input_that_cannot_be_echoed_still_returns_422(
+    client: TestClient, member: str, loc: list[str]
+) -> None:
+    # A repeated key replaces the earlier one, so each case breaks one field.
+    body = json.dumps(ADA)[:-1] + ", " + member + "}"
+
+    response = client.post("/users", content=body, headers={"content-type": "application/json"})
+
+    assert response.status_code == 422
+    assert [error["loc"] for error in response.json()["detail"]] == [loc]
+
+
 def test_users_are_served_again_after_the_database_restarts(
     proxy: DatabaseProxy, proxied_client: TestClient
 ) -> None:
@@ -110,9 +137,10 @@ def test_users_are_served_again_after_the_database_restarts(
     assert proxied_client.get("/users/ada").status_code == 200
 
 
-def test_a_request_gives_up_on_a_database_that_never_answers() -> None:
+@pytest.mark.parametrize(("options", "limit"), [("", 10), ("?connect_timeout=2", 4)])
+def test_a_request_gives_up_on_a_database_that_never_answers(options: str, limit: int) -> None:
     with socket.create_server(("127.0.0.1", 0)) as silent:
-        url = f"postgresql+psycopg://u:p@127.0.0.1:{silent.getsockname()[1]}/userapi_test"
+        url = f"postgresql+psycopg://u:p@127.0.0.1:{silent.getsockname()[1]}/userapi_test{options}"
         app = create_app(Settings(database_url=url))
         with TestClient(app, raise_server_exceptions=False) as client:
             # So that an unlimited wait fails this test instead of hanging it.
@@ -121,6 +149,6 @@ def test_a_request_gives_up_on_a_database_that_never_answers() -> None:
             started = time.monotonic()
 
             assert client.get("/users/ada").status_code == 500
-            assert time.monotonic() - started < 10
+            assert time.monotonic() - started < limit
 
             rescue.cancel()

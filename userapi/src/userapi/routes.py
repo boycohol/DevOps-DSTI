@@ -2,6 +2,8 @@ from collections.abc import Iterator
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from userapi import service
@@ -46,6 +48,25 @@ def fetch(username: str, session: DatabaseSession) -> User:
     if user is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
     return user
+
+
+def printable(value: object) -> object:
+    """Replaces the lone surrogates that JSON allows in text but UTF-8 cannot carry."""
+    return value.encode(errors="replace").decode() if isinstance(value, str) else value
+
+
+async def invalid_request(request: Request, error: Exception) -> JSONResponse:
+    # FastAPI's own response repeats the rejected input, which may not be writable as JSON.
+    assert isinstance(error, RequestValidationError)
+    detail = [
+        {
+            "type": problem["type"],
+            "loc": [printable(part) for part in problem["loc"]],
+            "msg": printable(problem["msg"]),
+        }
+        for problem in error.errors()
+    ]
+    return JSONResponse({"detail": detail}, status.HTTP_422_UNPROCESSABLE_CONTENT)
 
 
 # async, so it still answers when slow database calls have filled the thread pool.

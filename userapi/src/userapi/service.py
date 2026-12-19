@@ -1,12 +1,11 @@
-import re
-
 from psycopg.errors import UniqueViolation
+from pydantic import TypeAdapter, ValidationError
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from userapi.models import EMAIL_CONSTRAINT, USERNAME_CONSTRAINT, User
-from userapi.schemas import USERNAME_PATTERN, NewUser
+from userapi.schemas import NewUser, Username
 
 FIELD_FOR_CONSTRAINT = {USERNAME_CONSTRAINT: "Username", EMAIL_CONSTRAINT: "Email"}
 
@@ -31,6 +30,8 @@ def create_user(session: Session, details: NewUser) -> User:
 
 def find_user(session: Session, username: str) -> User | None:
     # Something that breaks the rules cannot name a User, and may not be storable to compare.
-    if not re.fullmatch(USERNAME_PATTERN, username):
+    try:
+        canonical = TypeAdapter(Username).validate_python(username)
+    except ValidationError:
         return None
-    return session.scalars(select(User).where(User.username == username.lower())).one_or_none()
+    return session.scalars(select(User).where(User.username == canonical)).one_or_none()
