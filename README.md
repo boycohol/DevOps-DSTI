@@ -30,6 +30,9 @@ uv run python -m userapi
 | `POST /users` | Creates a User: 201, 409 for a taken Username or Email, 422 for invalid input |
 | `GET /users` | 200 with `items` and `total`, ordered by Username; 422 for invalid parameters. See below |
 | `GET /users/{username}` | 200, or 404. Letter case is ignored |
+| `PUT /users/{username}` | Replaces `email`, `firstname` and `lastname`, all required: 200, 404, 409 or 422 |
+| `PATCH /users/{username}` | Changes only the fields sent: 200, 404, 409 or 422 |
+| `DELETE /users/{username}` | Deletes permanently: 204, or 404 |
 | `GET /health/live` | 200 while the process runs; never contacts the database |
 | `GET /health/ready` | 200, or 503 while the database is unreachable |
 | `GET /docs` | Swagger UI |

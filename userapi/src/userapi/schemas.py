@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Annotated
 
 from email_validator import validate_email
-from pydantic import AfterValidator, BaseModel, ConfigDict, StringConstraints
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
 # ASCII only, and checked before lowercasing so that lookalike letters are not folded in.
 USERNAME_PATTERN = r"^[A-Za-z][A-Za-z0-9_]{2,29}$"
@@ -31,6 +31,28 @@ class NewUser(BaseModel):
     email: Email
     firstname: Name
     lastname: Name
+
+
+class UserReplacement(BaseModel):
+    """Every editable field. A Username is not one, so sending it is rejected."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    email: Email
+    firstname: Name
+    lastname: Name
+
+
+class UserChanges(BaseModel):
+    """Any of the editable fields. A field left out stays as it is."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    # The empty strings only stand for "not sent": defaults are not validated, so a client
+    # that sends null or "" is still rejected.
+    email: Email = Field(default_factory=str)
+    firstname: Name = Field(default_factory=str)
+    lastname: Name = Field(default_factory=str)
 
 
 class UserDetails(BaseModel):

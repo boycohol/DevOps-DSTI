@@ -1,5 +1,5 @@
 from collections.abc import Iterator
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.exceptions import RequestValidationError
@@ -9,7 +9,14 @@ from sqlalchemy.orm import Session
 from userapi import service
 from userapi.db import Database
 from userapi.models import User
-from userapi.schemas import NewUser, SearchTerm, UserDetails, UserPage
+from userapi.schemas import (
+    NewUser,
+    SearchTerm,
+    UserChanges,
+    UserDetails,
+    UserPage,
+    UserReplacement,
+)
 
 health = APIRouter(prefix="/health", tags=["health"])
 
@@ -24,17 +31,26 @@ def database_session(request: Request) -> Iterator[Session]:
 
 DatabaseSession = Annotated[Session, Depends(database_session)]
 
+NOT_FOUND: dict[int | str, dict[str, Any]] = {404: {"description": "No User has this Username"}}
+TAKEN: dict[int | str, dict[str, Any]] = {
+    409: {"description": "The Username or Email is already taken"}
+}
+
 DEFAULT_LIMIT = 20
 MAX_LIMIT = 100
 # The largest OFFSET that PostgreSQL accepts.
 MAX_OFFSET = 2**63 - 1
 
 
+def not_found() -> HTTPException:
+    return HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
+
+
 @users.post(
     "",
     status_code=status.HTTP_201_CREATED,
     response_model=UserDetails,
-    responses={409: {"description": "The Username or Email is already taken"}},
+    responses=TAKEN,
 )
 def create(details: NewUser, session: DatabaseSession) -> User:
     try:
@@ -59,13 +75,39 @@ def browse(
 @users.get(
     "/{username}",
     response_model=UserDetails,
-    responses={404: {"description": "No User has this Username"}},
+    responses=NOT_FOUND,
 )
 def fetch(username: str, session: DatabaseSession) -> User:
     user = service.find_user(session, username)
     if user is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
+        raise not_found()
     return user
+
+
+@users.put("/{username}", response_model=UserDetails, responses=NOT_FOUND | TAKEN)
+def replace(username: str, details: UserReplacement, session: DatabaseSession) -> User:
+    return updated(session, username, details)
+
+
+@users.patch("/{username}", response_model=UserDetails, responses=NOT_FOUND | TAKEN)
+def change(username: str, changes: UserChanges, session: DatabaseSession) -> User:
+    return updated(session, username, changes)
+
+
+def updated(session: Session, username: str, details: UserReplacement | UserChanges) -> User:
+    try:
+        user = service.update_user(session, username, details)
+    except service.AlreadyTaken as taken:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(taken)) from None
+    if user is None:
+        raise not_found()
+    return user
+
+
+@users.delete("/{username}", status_code=status.HTTP_204_NO_CONTENT, responses=NOT_FOUND)
+def remove(username: str, session: DatabaseSession) -> None:
+    if not service.delete_user(session, username):
+        raise not_found()
 
 
 def printable(value: object) -> object:
