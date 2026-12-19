@@ -1,5 +1,7 @@
 from typing import Self
 
+from psycopg import ProgrammingError
+from psycopg.conninfo import make_conninfo
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings
 from sqlalchemy import make_url
@@ -22,6 +24,12 @@ class Settings(BaseSettings):
             raise ValueError(expected) from None
         if url.drivername != "postgresql+psycopg" or not url.database:
             raise ValueError(expected)
+        if url.port is not None and not 1 <= url.port <= 65535:
+            raise ValueError("port must be between 1 and 65535")
+        try:
+            make_conninfo("", **{name: str(value) for name, value in url.query.items()})
+        except ProgrammingError:
+            raise ValueError("has an option that PostgreSQL does not know") from None
         return value
 
     @classmethod

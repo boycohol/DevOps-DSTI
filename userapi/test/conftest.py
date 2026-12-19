@@ -21,8 +21,8 @@ def database_url() -> URL:
     # A guard against pointing the tests at development data.
     if not name or not name.endswith("_test"):
         pytest.exit(f"TEST_DATABASE_URL must name a database ending in _test, not {name!r}")
-    server = url.set(drivername="postgresql", database="postgres")
-    with psycopg.connect(server.render_as_string(hide_password=False), autocommit=True) as conn:
+    admin_url = url.set(drivername="postgresql", database="postgres")
+    with psycopg.connect(admin_url.render_as_string(hide_password=False), autocommit=True) as conn:
         if not conn.execute("SELECT 1 FROM pg_database WHERE datname = %s", (name,)).fetchone():
             conn.execute(psycopg.sql.SQL("CREATE DATABASE {}").format(psycopg.sql.Identifier(name)))
     return url

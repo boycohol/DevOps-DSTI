@@ -1,6 +1,6 @@
 # DevOps-DSTI
 
-A User API with PostgreSQL storage, its CI pipelines and its virtual machine.
+A User API with PostgreSQL storage.
 
 ## Run it locally
 

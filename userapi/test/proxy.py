@@ -12,6 +12,9 @@ class DatabaseProxy:
         self._listener: socket.socket | None = None
         self.port = 0
         self.connections = 0
+        self._flowing = threading.Event()
+        self._flowing.set()
+        self.stall_on: bytes | None = None
 
     def start(self) -> None:
         listener = socket.socket()
@@ -21,6 +24,13 @@ class DatabaseProxy:
         self.port = listener.getsockname()[1]
         self._listener = listener
         threading.Thread(target=self._accept, args=(listener,), daemon=True).start()
+
+    def stall(self) -> None:
+        """Keep connections open but deliver nothing, as a frozen database does."""
+        self._flowing.clear()
+
+    def resume(self) -> None:
+        self._flowing.set()
 
     def stop(self) -> None:
         """Refuse new connections and cut the open ones, as a stopped database does."""
@@ -48,4 +58,7 @@ class DatabaseProxy:
     def _relay(self, source: socket.socket, sink: socket.socket) -> None:
         with contextlib.suppress(OSError):
             while data := source.recv(65536):
+                if self.stall_on and self.stall_on in data:
+                    self.stall()
+                self._flowing.wait()
                 sink.sendall(data)

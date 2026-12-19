@@ -12,9 +12,9 @@ async def live() -> dict[str, str]:
 
 
 @health.get("/ready", responses={503: {"description": "The database is unreachable"}})
-def ready(request: Request, response: Response) -> dict[str, str]:
+async def ready(request: Request, response: Response) -> dict[str, str]:
     database: Database = request.app.state.database
-    if database.is_reachable():
+    if await database.is_reachable():
         return {"status": "ready"}
     response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
     return {"status": "not ready"}

@@ -44,6 +44,8 @@ def test_port_and_database_address_come_from_the_environment(
         ("DATABASE_URL", "postgresql://user:secret@db.example/userapi"),
         ("DATABASE_URL", "postgresql+psycopg://user:secret@db.example:port/userapi"),
         ("DATABASE_URL", "postgresql+psycopg://user:secret@db.example:5432"),
+        ("DATABASE_URL", "postgresql+psycopg://user:secret@db.example:99999/userapi"),
+        ("DATABASE_URL", "postgresql+psycopg://user:secret@db.example/userapi?colour=red"),
     ],
 )
 def test_invalid_settings_are_rejected_by_name(
