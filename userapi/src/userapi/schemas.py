@@ -15,11 +15,13 @@ def normalized_email(value: str) -> str:
 
 Username = Annotated[str, StringConstraints(pattern=USERNAME_PATTERN), AfterValidator(str.lower)]
 Email = Annotated[str, AfterValidator(normalized_email)]
-# PostgreSQL cannot store the NUL character.
+# PostgreSQL cannot store the NUL character, or compare with it.
+NO_NUL_PATTERN = r"^[^\x00]*$"
 Name = Annotated[
     str,
-    StringConstraints(strip_whitespace=True, min_length=1, max_length=100, pattern=r"^[^\x00]*$"),
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=100, pattern=NO_NUL_PATTERN),
 ]
+SearchTerm = Annotated[str, StringConstraints(pattern=NO_NUL_PATTERN)]
 
 
 class NewUser(BaseModel):
@@ -42,3 +44,8 @@ class UserDetails(BaseModel):
     lastname: str
     created_at: datetime
     updated_at: datetime
+
+
+class UserPage(BaseModel):
+    items: list[UserDetails]
+    total: int

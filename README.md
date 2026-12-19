@@ -28,10 +28,19 @@ uv run python -m userapi
 | Address | Answer |
 |---|---|
 | `POST /users` | Creates a User: 201, 409 for a taken Username or Email, 422 for invalid input |
+| `GET /users` | 200 with `items` and `total`, ordered by Username; 422 for invalid parameters. See below |
 | `GET /users/{username}` | 200, or 404. Letter case is ignored |
 | `GET /health/live` | 200 while the process runs; never contacts the database |
 | `GET /health/ready` | 200, or 503 while the database is unreachable |
 | `GET /docs` | Swagger UI |
+
+`GET /users` takes these optional parameters:
+
+| Parameter | Meaning |
+|---|---|
+| `limit` | Page size, 1 to 100. Default `20` |
+| `offset` | Number of Users to skip. Default `0` |
+| `search` | Keeps Users whose Username, Email, first name or last name contains this text, ignoring letter case |
 
 The application has no access control and listens on all interfaces. Do not expose it publicly.
 

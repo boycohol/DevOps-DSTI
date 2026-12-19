@@ -1,7 +1,7 @@
 from collections.abc import Iterator
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from userapi import service
 from userapi.db import Database
 from userapi.models import User
-from userapi.schemas import NewUser, UserDetails
+from userapi.schemas import NewUser, SearchTerm, UserDetails, UserPage
 
 health = APIRouter(prefix="/health", tags=["health"])
 
@@ -24,6 +24,11 @@ def database_session(request: Request) -> Iterator[Session]:
 
 DatabaseSession = Annotated[Session, Depends(database_session)]
 
+DEFAULT_LIMIT = 20
+MAX_LIMIT = 100
+# The largest OFFSET that PostgreSQL accepts.
+MAX_OFFSET = 2**63 - 1
+
 
 @users.post(
     "",
@@ -36,6 +41,19 @@ def create(details: NewUser, session: DatabaseSession) -> User:
         return service.create_user(session, details)
     except service.AlreadyTaken as taken:
         raise HTTPException(status.HTTP_409_CONFLICT, str(taken)) from None
+
+
+@users.get("")
+def browse(
+    session: DatabaseSession,
+    search: Annotated[
+        SearchTerm, Query(description="Part of a Username, Email, first or last name")
+    ] = "",
+    limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
+    offset: Annotated[int, Query(ge=0, le=MAX_OFFSET)] = 0,
+) -> UserPage:
+    items, total = service.list_users(session, search, limit, offset)
+    return UserPage.model_validate({"items": items, "total": total}, from_attributes=True)
 
 
 @users.get(
