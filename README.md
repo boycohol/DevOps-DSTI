@@ -1,1 +1,45 @@
 # DevOps-DSTI
+
+A User API with PostgreSQL storage, its CI pipelines and its virtual machine.
+
+## Run it locally
+
+Needs [uv](https://docs.astral.sh/uv/) and PostgreSQL 16. For example, with Docker:
+
+```sh
+docker run -d --name userapi-postgres -p 127.0.0.1:5432:5432 \
+  -e POSTGRES_USER=userapi -e POSTGRES_PASSWORD=userapi -e POSTGRES_DB=userapi postgres:16
+```
+
+The commands below run from `userapi/`. The password is a development default.
+
+```sh
+uv sync --locked
+DATABASE_URL=postgresql+psycopg://userapi:userapi@localhost:5432/userapi uv run python -m userapi
+```
+
+| Setting | Meaning |
+|---|---|
+| `DATABASE_URL` | Required. `postgresql+psycopg://user:password@host:5432/database` |
+| `PORT` | Port to listen on. Default `3000` |
+
+| Address | Answer |
+|---|---|
+| `GET /health/live` | 200 while the process runs; never contacts the database |
+| `GET /health/ready` | 200, or 503 while the database is unreachable |
+| `GET /docs` | Swagger UI |
+
+The application has no access control and listens on all interfaces. Do not expose it publicly.
+
+## Check it
+
+```sh
+uv run pytest          # all tests; fails below 85% coverage
+uv run ruff check      # lint
+uv run ruff format --check
+uv run mypy            # types
+```
+
+Tests use the `userapi_test` database, which they create if missing, never the development one.
+To use another server, set `TEST_DATABASE_URL`; the database name must end in `_test`.
+Add `--no-cov` when running a single test file.

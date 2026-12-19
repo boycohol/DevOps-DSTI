@@ -5,3 +5,12 @@
 CLAUDE.md
 .scratch/
 docs/agents/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+.env
+.env.*
