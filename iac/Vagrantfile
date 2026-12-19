@@ -1,0 +1,14 @@
+Vagrant.configure("2") do |config|
+  config.vm.box = "bento/ubuntu-24.04"
+
+  # The whole repository, not only iac/, is visible in the VM.
+  config.vm.synced_folder "..", "/vagrant"
+
+  # Bound to localhost: the application has no access control.
+  config.vm.network "forwarded_port", guest: 3000, host: 8080, host_ip: "127.0.0.1"
+
+  config.vm.provider "virtualbox" do |vb|
+    vb.cpus = 2
+    vb.memory = 2048
+  end
+end
