@@ -106,7 +106,7 @@ def test_search_narrows_the_total_as_well_as_the_page(client: TestClient) -> Non
     assert listed(client, search="byron", limit=1, offset=1) == (["allegra"], 2)
 
 
-# Each would match more Users, or none, if the database read it as part of a pattern.
+# Special to LIKE, apart from "/", which is the escape character the query uses.
 @pytest.mark.parametrize("term", ["%", "_", "\\", "/"])
 def test_pattern_characters_in_a_search_are_ordinary_text(client: TestClient, term: str) -> None:
     add_user(client, "ada")

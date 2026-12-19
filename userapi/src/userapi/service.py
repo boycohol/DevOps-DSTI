@@ -44,7 +44,7 @@ def list_users(session: Session, search: str, limit: int, offset: int) -> tuple[
         fields = (User.username, User.email, User.firstname, User.lastname)
         # autoescape keeps "%" and "_" in the term from acting as wildcards.
         query = query.where(or_(*(field.icontains(search, autoescape=True) for field in fields)))
-    total = session.scalar(select(func.count()).select_from(query.subquery()))
+    total = session.scalars(select(func.count()).select_from(query.subquery())).one()
     # Usernames are unique, so this order is complete.
     page = session.scalars(query.order_by(User.username).limit(limit).offset(offset))
-    return list(page), total or 0
+    return list(page), total
