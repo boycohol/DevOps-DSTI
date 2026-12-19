@@ -61,13 +61,15 @@ def test_a_partial_update_changes_only_the_field_sent(client: TestClient, field:
     assert client.get("/users/ada").json() == updated
 
 
-def test_an_empty_partial_update_changes_no_details(client: TestClient) -> None:
+def test_an_empty_partial_update_changes_only_the_last_updated_time(client: TestClient) -> None:
     created = create(client)
 
     response = client.patch("/users/ada", json={})
 
     assert response.status_code == 200
-    assert response.json() == created | {"updated_at": response.json()["updated_at"]}
+    updated = response.json()
+    assert updated == created | {"updated_at": updated["updated_at"]}
+    assert time_of(updated, "updated_at") > time_of(created, "updated_at")
 
 
 @pytest.mark.parametrize("method", ["PUT", "PATCH"])

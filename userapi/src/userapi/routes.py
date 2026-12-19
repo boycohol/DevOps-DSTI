@@ -89,15 +89,15 @@ def fetch(username: str, session: DatabaseSession) -> User:
 
 @users.put("/{username}", response_model=UserDetails, responses=NOT_FOUND | TAKEN)
 def replace(username: str, details: UserReplacement, session: DatabaseSession) -> User:
-    return updated(session, username, details)
+    return apply_update(session, username, details)
 
 
 @users.patch("/{username}", response_model=UserDetails, responses=NOT_FOUND | TAKEN)
 def change(username: str, changes: UserChanges, session: DatabaseSession) -> User:
-    return updated(session, username, changes)
+    return apply_update(session, username, changes)
 
 
-def updated(session: Session, username: str, details: UserReplacement | UserChanges) -> User:
+def apply_update(session: Session, username: str, details: UserReplacement | UserChanges) -> User:
     try:
         user = service.update_user(session, username, details)
     except service.AlreadyTaken as taken:

@@ -25,6 +25,10 @@ class Metrics:
             registry=self.registry,
         )
 
+    def record(self, method: str, route: str, status: int, seconds: float) -> None:
+        self.requests.labels(method, route, status).inc()
+        self.durations.labels(method, route).observe(seconds)
+
 
 def route_of(scope: Scope) -> str:
     """The route's template, never the path as sent, which may hold a Username."""
@@ -59,6 +63,4 @@ class MeasureRequests:
             await self.app(scope, receive, noting_status)
         finally:
             method = scope["method"] if scope["method"] in METHODS else "other"
-            route = route_of(scope)
-            self.metrics.requests.labels(method, route, status).inc()
-            self.metrics.durations.labels(method, route).observe(time.perf_counter() - started)
+            self.metrics.record(method, route_of(scope), status, time.perf_counter() - started)
