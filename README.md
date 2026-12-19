@@ -104,6 +104,16 @@ uv export --locked --no-emit-project --output-file /tmp/requirements.txt
 uvx pip-audit@2.10.1 --require-hashes --disable-pip -r /tmp/requirements.txt
 ```
 
+It also checks the VM and provisioning files, without starting a VM. With Vagrant and uv on the host:
+
+```sh
+cd iac
+alias ansible-tools='uv run --no-project --python 3.13 --with ansible==15.1.0 --with ansible-lint==26.11.1'
+ansible-tools ansible-lint --offline --profile production playbooks
+ansible-tools ansible-playbook --inventory localhost, --syntax-check playbooks/run.yml
+vagrant validate --ignore-provider
+```
+
 GitLab CI is a second platform that runs lint, type checks and tests only, on merge requests and on the
 default branch ([pipeline](.gitlab-ci.yml)). GitLab receives the code through a second
 Git remote, over SSH, so the project stores no access token:

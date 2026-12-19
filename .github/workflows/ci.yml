@@ -73,3 +73,39 @@ jobs:
           version: "0.10.9"
       - run: uv export --locked --no-emit-project --output-file "$RUNNER_TEMP/requirements.txt"
       - run: uvx pip-audit@2.10.1 --require-hashes --disable-pip -r "$RUNNER_TEMP/requirements.txt"
+
+  iac:
+    name: Infrastructure files
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: iac
+    env:
+      # The "ansible" package brings the collections the playbook uses, as in the VM.
+      ANSIBLE_TOOLS: uv run --no-project --python 3.13 --with ansible==15.1.0 --with ansible-lint==26.11.1
+    # Each check runs even after another failed, so one run reports every kind of mistake.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.10.9"
+      - name: Lint the Ansible files
+        run: $ANSIBLE_TOOLS ansible-lint --offline --profile production playbooks
+      - name: Check the playbook's syntax
+        if: ${{ !cancelled() }}
+        run: $ANSIBLE_TOOLS ansible-playbook --inventory localhost, --syntax-check playbooks/run.yml
+      - name: Install Vagrant
+        if: ${{ !cancelled() }}
+        run: |
+          deb="$RUNNER_TEMP/vagrant.deb"
+          curl --fail --silent --show-error --location --retry 3 --output "$deb" \
+            https://releases.hashicorp.com/vagrant/2.4.9/vagrant_2.4.9-1_amd64.deb
+          echo "42d830d05e6e9e647f8a5c854d9f5295e319dac74edd37d54b97b4f29cbbd70d  $deb" | sha256sum --check
+          sudo dpkg --install "$deb"
+      # Reads the Vagrantfile only: no provider, no box, no VM.
+      - name: Validate the Vagrantfile
+        if: ${{ !cancelled() }}
+        run: vagrant validate --ignore-provider
