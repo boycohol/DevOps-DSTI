@@ -3,7 +3,7 @@
   hosts: all
   become: true
   # A run that fails halfway still restarts the service; a rerun would see nothing changed.
-  force_handlers: true
+  force_handler: true
   roles:
     - python
     - postgresql

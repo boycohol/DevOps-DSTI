@@ -13,3 +13,5 @@
     name: uv==0.10.9
     virtualenv: /opt/uv
     virtualenv_command: /usr/bin/python3.12 -m venv
+
+- ansible.builtin.command: /bin/true
