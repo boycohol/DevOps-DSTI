@@ -1,20 +1,31 @@
 import asyncio
+from collections.abc import Iterator
 from typing import Any
 
 import psycopg
 from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
 
 # Seconds a readiness probe waits before calling the database unreachable.
 PROBE_TIMEOUT = 3
+# Seconds a request waits for a new connection. libpq would otherwise wait for minutes.
+CONNECT_TIMEOUT = 5
 
 
 class Database:
     """The application's connection to PostgreSQL. Creating it does not connect."""
 
     def __init__(self, url: str) -> None:
-        engine = create_engine(url)
-        _, self._parameters = engine.dialect.create_connect_args(engine.url)
+        # pre_ping replaces pooled connections that a database restart has broken.
+        self._engine = create_engine(
+            url, pool_pre_ping=True, connect_args={"connect_timeout": CONNECT_TIMEOUT}
+        )
+        _, self._parameters = self._engine.dialect.create_connect_args(self._engine.url)
         self._probes: set[asyncio.Task[bool]] = set()
+
+    def session(self) -> Iterator[Session]:
+        with Session(self._engine) as session:
+            yield session
 
     async def is_reachable(self) -> bool:
         probe = asyncio.create_task(self._probe())

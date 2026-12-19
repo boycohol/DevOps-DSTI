@@ -1,0 +1,44 @@
+from datetime import datetime
+from typing import Annotated
+
+from email_validator import validate_email
+from pydantic import AfterValidator, BaseModel, ConfigDict, StringConstraints
+
+# ASCII only, and checked before lowercasing so that lookalike letters are not folded in.
+USERNAME_PATTERN = r"^[A-Za-z][A-Za-z0-9_]{2,29}$"
+
+
+def valid_email(value: str) -> str:
+    # Only the syntax: looking up the domain would make tests and startup need the network.
+    return validate_email(value, check_deliverability=False).normalized
+
+
+Username = Annotated[str, StringConstraints(pattern=USERNAME_PATTERN), AfterValidator(str.lower)]
+Email = Annotated[str, AfterValidator(valid_email)]
+# PostgreSQL cannot store the NUL character.
+Name = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=100, pattern=r"^[^\x00]*$"),
+]
+
+
+class NewUser(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    username: Username
+    email: Email
+    firstname: Name
+    lastname: Name
+
+
+class UserDetails(BaseModel):
+    """A stored User. It repeats the fields so that reading never re-applies the input rules."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    username: str
+    email: str
+    firstname: str
+    lastname: str
+    created_at: datetime
+    updated_at: datetime

@@ -15,7 +15,9 @@ The commands below run from `userapi/`. The password is a development default.
 
 ```sh
 uv sync --locked
-DATABASE_URL=postgresql+psycopg://userapi:userapi@localhost:5432/userapi uv run python -m userapi
+export DATABASE_URL=postgresql+psycopg://userapi:userapi@localhost:5432/userapi
+uv run alembic upgrade head    # create or update the tables
+uv run python -m userapi
 ```
 
 | Setting | Meaning |
@@ -25,6 +27,8 @@ DATABASE_URL=postgresql+psycopg://userapi:userapi@localhost:5432/userapi uv run 
 
 | Address | Answer |
 |---|---|
+| `POST /users` | Creates a User: 201, 409 for a taken Username or Email, 422 for invalid input |
+| `GET /users/{username}` | 200, or 404. Letter case is ignored |
 | `GET /health/live` | 200 while the process runs; never contacts the database |
 | `GET /health/ready` | 200, or 503 while the database is unreachable |
 | `GET /docs` | Swagger UI |

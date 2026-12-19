@@ -3,13 +3,16 @@ from typing import Self
 from psycopg import ProgrammingError
 from psycopg.conninfo import make_conninfo
 from pydantic import Field, field_validator
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import make_url
 from sqlalchemy.exc import ArgumentError
 
 
 class Settings(BaseSettings):
     """Everything the application reads from the environment."""
+
+    # Keeps a rejected value, which may contain a password, out of tracebacks.
+    model_config = SettingsConfigDict(hide_input_in_errors=True)
 
     database_url: str
     port: int = Field(default=3000, ge=1, le=65535)
