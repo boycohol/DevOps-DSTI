@@ -1,0 +1,40 @@
+# Lint and tests on a second CI platform. GitHub Actions (.github/workflows/ci.yml) is the main one.
+
+# Runs for merge requests and on the default branch (pushes, and runs started by hand or schedule).
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+default:
+  # uv 0.10.9 with Python 3.12, the same versions as on GitHub.
+  image: ghcr.io/astral-sh/uv:0.10.9-python3.12-trixie-slim@sha256:cab406ea74885312aa1f55a97bc7ed0fd46366643c0e17ffd002a03d7eb9e45f
+  before_script:
+    - cd userapi
+    - uv sync --locked
+
+variables:
+  # Use the image's Python rather than downloading another one.
+  UV_PYTHON_DOWNLOADS: never
+
+lint:
+  timeout: 10 minutes
+  script:
+    - uv run ruff check
+    - uv run ruff format --check
+    - uv run mypy
+
+test:
+  timeout: 10 minutes
+  services:
+    - name: postgres:16@sha256:ecbbbb0453093dc78b6b392958709fe7a7c631c1e860f0123ef4938c2c5246ea
+      alias: postgres
+  # A throwaway database that lives only for this job.
+  variables:
+    POSTGRES_USER: userapi
+    POSTGRES_PASSWORD: userapi
+    POSTGRES_DB: userapi
+    TEST_DATABASE_URL: postgresql+psycopg://userapi:userapi@postgres:5432/userapi_test
+  # pyproject.toml makes this fail below 85% coverage.
+  script:
+    - uv run pytest

@@ -74,3 +74,12 @@ vulnerabilities:
 uv export --locked --no-emit-project --output-file /tmp/requirements.txt
 uvx pip-audit@2.10.1 --require-hashes --disable-pip -r /tmp/requirements.txt
 ```
+
+GitLab CI is a second platform that runs lint, type checks and tests only, on merge requests and on the
+default branch ([pipeline](.gitlab-ci.yml)). GitLab receives the code through a second
+Git remote, over SSH, so the project stores no access token:
+
+```sh
+git remote add gitlab git@gitlab.com:<namespace>/<project>.git
+git push gitlab main
+```
