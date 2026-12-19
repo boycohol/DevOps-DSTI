@@ -60,7 +60,7 @@ jobs:
       # pyproject.toml makes this fail below 85% coverage.
       - run: uv run pytest
 
-  audit:
+  security:
     name: Dependency audit
     runs-on: ubuntu-24.04
     timeout-minutes: 10
