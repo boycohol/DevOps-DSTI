@@ -11,4 +11,12 @@ Vagrant.configure("2") do |config|
     vb.cpus = 2
     vb.memory = 2048
   end
+
+  # Ansible runs inside the VM, so the host does not need it.
+  config.vm.provision "ansible_local" do |ansible|
+    ansible.provisioning_path = "/vagrant/iac"
+    ansible.playbook = "playbooks/run.yml"
+    # DB_PASSWORD on the host replaces the development default.
+    ansible.extra_vars = { db_password: ENV["DB_PASSWORD"] } unless ENV["DB_PASSWORD"].to_s.empty?
+  end
 end

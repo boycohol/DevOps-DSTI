@@ -1,0 +1,66 @@
+---
+- name: Create the user the application runs as
+  ansible.builtin.user:
+    name: userapi
+    system: true
+    create_home: false
+    shell: /usr/sbin/nologin
+
+- name: Install the locked packages outside the synced folder
+  ansible.builtin.command:
+    cmd: /opt/uv/bin/uv sync --locked --no-dev --python /usr/bin/python3.12
+    chdir: "{{ app_source }}"
+  environment:
+    UV_PROJECT_ENVIRONMENT: "{{ app_venv }}"
+    UV_PYTHON_DOWNLOADS: never
+  register: app_sync
+  changed_when: app_sync.stderr is search('Creating virtual environment|Installed |Uninstalled ')
+  notify: Restart the application
+
+- name: Create the settings directory
+  ansible.builtin.file:
+    path: /etc/userapi
+    state: directory
+    mode: "0755"
+
+- name: Write the application's settings
+  ansible.builtin.template:
+    src: userapi.env.j2
+    dest: /etc/userapi/userapi.env
+    # Holds the database password. systemd reads it as root.
+    mode: "0600"
+  no_log: true
+  notify: Restart the application
+
+- name: Read the database's migration state
+  ansible.builtin.command:
+    cmd: "{{ app_venv }}/bin/alembic current"
+    chdir: "{{ app_source }}"
+  environment: "{{ app_environment }}"
+  register: app_revision
+  changed_when: false
+  no_log: true
+
+- name: Apply the migrations
+  ansible.builtin.command:
+    cmd: "{{ app_venv }}/bin/alembic upgrade head"
+    chdir: "{{ app_source }}"
+  environment: "{{ app_environment }}"
+  when: "'(head)' not in app_revision.stdout"
+  changed_when: true
+  no_log: true
+  notify: Restart the application
+
+- name: Install the system service
+  ansible.builtin.template:
+    src: userapi.service.j2
+    dest: /etc/systemd/system/userapi.service
+    mode: "0644"
+  notify: Restart the application
+
+- name: Start the application now and at boot
+  ansible.builtin.systemd_service:
+    name: userapi
+    state: started
+    enabled: true
+    daemon_reload: true

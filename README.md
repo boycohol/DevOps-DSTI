@@ -53,6 +53,35 @@ zero when the application starts.
 
 The application has no access control and listens on all interfaces. Do not expose it publicly.
 
+## Run it in a VM
+
+Needs only [Vagrant](https://developer.hashicorp.com/vagrant) and
+[VirtualBox](https://www.virtualbox.org/) on the host. From `iac/`:
+
+```sh
+vagrant up
+```
+
+This creates an Ubuntu 24.04 VM and runs Ansible inside it, which installs Python, `uv` and
+PostgreSQL 16, applies the migrations and starts the application as the `userapi` service. It ends
+by printing the Live and Ready results, and fails if either check fails. Then open
+<http://localhost:8080/docs> on the host.
+
+The VM runs the code from this folder. After changing it on the host:
+
+```sh
+vagrant ssh -c 'sudo systemctl restart userapi'
+vagrant provision    # instead, if dependencies or migrations changed too
+```
+
+The database password, `userapi-dev-only`, is a development default, not a secret. To use another,
+set `DB_PASSWORD` for `vagrant up` and for every later `vagrant provision`; without it,
+provisioning puts the default back.
+
+Tested on an ARM Mac with VirtualBox 7.2 and Vagrant 2.4.9; not tested on an Intel computer. Once in four tries,
+`sudo reboot` inside the VM shut it down but never started it again (cause unknown); `vagrant halt -f`
+then `vagrant up` recovers it.
+
 ## Check it
 
 ```sh

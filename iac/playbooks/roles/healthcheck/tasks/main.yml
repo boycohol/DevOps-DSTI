@@ -1,0 +1,32 @@
+---
+# A restart still pending from an earlier role must happen before the checks.
+- name: Apply pending restarts
+  ansible.builtin.meta: flush_handlers
+
+- name: Ask the application whether it is Live and Ready
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ app_port }}/health/{{ item }}"
+    return_content: true
+    timeout: 10
+  loop: [live, ready]
+  register: healthcheck_answers
+  until: healthcheck_answers.status == 200
+  retries: 15
+  delay: 2
+  # The next tasks report both results before failing.
+  failed_when: false
+
+- name: Show the results
+  ansible.builtin.debug:
+    msg: >-
+      {{ item.item | capitalize }}: HTTP {{ item.status }}
+      {{ item.content | default(item.msg) }}
+  loop: "{{ healthcheck_answers.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: Fail unless the application is Live and Ready
+  ansible.builtin.assert:
+    that: healthcheck_answers.results | map(attribute='status') | unique | list == [200]
+    fail_msg: "The application is not Live and Ready. See: vagrant ssh -c 'sudo journalctl -u userapi'"
+    success_msg: "Open http://localhost:8080/docs on the host."

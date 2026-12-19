@@ -1,0 +1,15 @@
+---
+- name: Install Python 3.12
+  ansible.builtin.apt:
+    name:
+      - python3.12
+      - python3.12-venv
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Install a pinned uv in its own virtual environment
+  ansible.builtin.pip:
+    # The version the CI pipelines use.
+    name: uv==0.10.9
+    virtualenv: /opt/uv
+    virtualenv_command: /usr/bin/python3.12 -m venv

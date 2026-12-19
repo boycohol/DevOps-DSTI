@@ -1,0 +1,8 @@
+---
+# Values that more than one role needs.
+db_name: userapi
+db_user: userapi
+# DEVELOPMENT DEFAULT, not a secret. Override it with DB_PASSWORD=... on the host.
+db_password: userapi-dev-only
+# The Vagrantfile forwards the host's port 8080 to this one.
+app_port: 3000

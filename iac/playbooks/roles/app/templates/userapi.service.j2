@@ -1,0 +1,19 @@
+# Written by Ansible.
+[Unit]
+Description=User API
+# Wants, not Requires: the application stays Live while the database is down.
+Wants=postgresql.service
+After=network.target postgresql.service
+# Never give up: the synced folder may be mounted long after boot.
+StartLimitIntervalSec=0
+
+[Service]
+User=userapi
+EnvironmentFile=/etc/userapi/userapi.env
+# The code is imported from the synced folder, so a restart picks up a change.
+ExecStart={{ app_venv }}/bin/python -m userapi
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

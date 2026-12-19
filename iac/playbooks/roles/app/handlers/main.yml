@@ -1,0 +1,6 @@
+---
+- name: Restart the application
+  ansible.builtin.systemd_service:
+    name: userapi
+    state: restarted
+    daemon_reload: true

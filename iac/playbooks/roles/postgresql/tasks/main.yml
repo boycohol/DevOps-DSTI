@@ -1,0 +1,32 @@
+---
+- name: Install PostgreSQL 16
+  ansible.builtin.apt:
+    name:
+      - postgresql-16
+      # The Ansible database modules need it.
+      - python3-psycopg2
+      # Lets Ansible become the unprivileged postgres user.
+      - acl
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Start PostgreSQL now and at boot
+  ansible.builtin.service:
+    name: postgresql
+    state: started
+    enabled: true
+
+- name: Create the application's database user
+  become: true
+  become_user: postgres
+  community.postgresql.postgresql_user:
+    name: "{{ db_user }}"
+    password: "{{ db_password }}"
+  no_log: true
+
+- name: Create the application's database
+  become: true
+  become_user: postgres
+  community.postgresql.postgresql_db:
+    name: "{{ db_name }}"
+    owner: "{{ db_user }}"
