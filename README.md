@@ -130,7 +130,7 @@ uvx pip-audit@2.10.1 --require-hashes --disable-pip -r /tmp/requirements.txt
 It also checks the VM and provisioning files, without starting a VM. With Vagrant and uv on the host:
 
 ```sh
-cd iac
+cd ../iac
 alias ansible-tools='uv run --no-project --python 3.13 --with ansible==15.1.0 --with ansible-lint==26.11.1'
 ansible-tools ansible-lint --offline --profile production playbooks
 ansible-tools ansible-playbook --inventory localhost, --syntax-check playbooks/run.yml
@@ -156,8 +156,8 @@ team.**
 | Runtime | Python 3.12, dependencies locked with `uv` 0.10.9 |
 | Working directory | `userapi/` |
 | Install (runtime only) | `uv sync --locked --no-dev` |
-| Migrate | `uv run alembic upgrade head` |
-| Start | `uv run python -m userapi` |
+| Migrate | `uv run --no-dev alembic upgrade head` |
+| Start | `uv run --no-dev python -m userapi` |
 | Port | `3000` by default, on all interfaces |
 | Setting `DATABASE_URL` | Required. `postgresql+psycopg://user:password@host:5432/database` |
 | Setting `PORT` | Optional, `1` to `65535`. Default `3000` |
@@ -171,8 +171,7 @@ team.**
 - The application starts without a database: it is then Live but not Ready.
 - **Ready does not check the migrations.** On a database that has not been migrated it answers 200
   while `/users` answers 500, so run the migration before starting the application.
-- A plain `uv run` installs the development tools again. In an image built with `--no-dev`, use
-  `uv run --no-dev` for the migrate and start commands.
+- Keep `--no-dev` on `uv run`: without it, `uv` installs the development tools again.
 
 **The application has no access control. Do not expose it publicly.**
 

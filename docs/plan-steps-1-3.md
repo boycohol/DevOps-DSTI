@@ -41,23 +41,8 @@ iac/
 
 ## Contract for teammates
 
-These will not change without telling the team. The [README](../README.md#for-teammates-the-contract)
-holds the full version, with the install command and what to watch for in a container.
-
-| Item | Value |
-|---|---|
-| Port | `3000` (`PORT`) |
-| Database | `DATABASE_URL`, e.g. `postgresql+psycopg://user:pass@host:5432/userapi` |
-| PostgreSQL version | 16 everywhere |
-| Migrate | `uv run alembic upgrade head` |
-| Start | `uv run python -m userapi` |
-| Live check | `GET /health/live`: 200 while the process runs; never contacts the database |
-| Ready check | `GET /health/ready`: 200, or 503 if the database is unreachable |
-| Metrics | `GET /metrics` in Prometheus text format |
-| API docs | `GET /docs` |
-
-The app starts even when the database is down. It is then Live but not Ready,
-which is what Kubernetes probes expect.
+The contract (port, settings, commands, health checks, metrics, PostgreSQL version) is in the
+[README](../README.md#for-teammates-the-contract). It will not change without telling the team.
 
 ## Step 1: application
 
@@ -166,7 +151,7 @@ The VM trial comes first because it is the biggest unknown.
 |---|---|
 | Synced folders fail with VirtualBox on Apple Silicon | VMware Fusion with the same box, then the Linux server if it can run VMs |
 | GitLab asks for identity verification before running pipelines | Verify, or drop GitLab; GitHub Actions alone meets step 2 |
-| Teammates need to start before 24 Dec | Share the contract table above now |
+| Teammates need to start before 24 Dec | Share the contract in the README now |
 
 ## For the final README
 
