@@ -146,6 +146,116 @@ git remote add gitlab git@gitlab.com:<namespace>/<project>.git
 git push gitlab main
 ```
 
+## The work, step by step
+
+Screenshots of the three steps, in the order they can be reproduced.
+
+### Step 1: the application
+
+#### 1.1 The API in Swagger UI
+
+The application runs locally and `/docs` lists every operation.
+
+![Swagger UI listing the health, users and metrics operations](image/swagger_ui.png)
+
+#### 1.2 Invalid input is refused
+
+Creating a User with an invalid email answers 422 and says why.
+
+![Swagger UI request to create a User with an invalid email](image/create_user_1.png)
+
+![422 response: an email address must have an @-sign](image/result_create_user_1.png)
+
+#### 1.3 A valid User is created
+
+The same operation with valid fields answers 201.
+
+![Swagger UI request to create the User testuser](image/create_user_2.png)
+
+![201 response with the new User and its timestamps](image/result_create_user_2.png)
+
+#### 1.4 Tests and coverage
+
+`uv run pytest`: 165 tests pass with 98.91% coverage.
+
+![pytest output: 165 passed, coverage 98.91%](image/test_run.png)
+
+### Step 2: continuous integration
+
+#### 2.1 The pipeline passes
+
+All four GitHub Actions jobs succeed on `main`.
+
+![GitHub Actions run with four successful jobs](image/github_passed_4.png)
+
+#### 2.2 A broken test is caught
+
+A test was broken on purpose in a pull request, and the Tests job failed.
+
+![CI run list with one failed and one passed run](image/github_1_passed_1_failed.png)
+
+![Failed run: the Tests job is red, lint and audit are green](image/github_failed.png)
+
+#### 2.3 The broken change is not merged
+
+The pull request was closed and its branch deleted.
+
+![Pull request closed without merging and branch deleted](image/github_close_and_delete_PR.png)
+
+#### 2.4 Broken VM files are caught
+
+A second pull request broke the `Vagrantfile` and playbooks on purpose; only the Infrastructure files job failed.
+
+![Run where only the Infrastructure files job failed](image/failed_vm_files.png)
+
+#### 2.5 GitLab CI
+
+The same code passes lint, type checks and tests on GitLab.
+
+![GitLab commit page showing a passed pipeline](image/gitlab_passed.png)
+
+### Step 3: the virtual machine
+
+#### 3.1 One command builds it
+
+`vagrant up` provisions the VM and ends with Live and Ready both answering 200.
+
+![vagrant up output: Live 200, Ready 200, changed=13](image/vagrant_up_result.png)
+
+#### 3.2 Provisioning is idempotent
+
+Running `vagrant provision` again changes nothing.
+
+![vagrant provision output: changed=0](image/vagrant_provision_result.png)
+
+#### 3.3 Use the API from the host
+
+A User is created through <http://localhost:8080/docs>.
+
+![Swagger UI on port 8080: User anh created with status 201](image/vagrant_create_user_201.png)
+
+#### 3.4 Data survives a reload
+
+After reloading the VM, the User is still there.
+
+![Browser showing the User anh returned by the VM](image/vagrant_reload_user_200.png)
+
+#### 3.5 Live and Ready without the database
+
+With PostgreSQL stopped, the application stays Live but is not Ready. Once PostgreSQL starts again, it is Ready.
+
+![PostgreSQL stopped: /health/live answers 200](image/vagrant_stop_db_live.png)
+
+![PostgreSQL stopped: /health/ready answers 503](image/vagrant_stop_db_not_ready.png)
+
+![PostgreSQL started: /health/ready answers 200](image/vagrant_start_db_ready.png)
+
+#### 3.6 Code changes reach the VM
+
+A temporary edit on the host shows up after `sudo systemctl restart userapi`: Live answers `live-test`.
+
+![/health/live answering live-test after the restart](image/vagrant_change_live-test.png)
+
 ## For teammates: the contract
 
 What a Docker image or Kubernetes deployment can rely on. **It will not change without telling the
