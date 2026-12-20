@@ -1,6 +1,8 @@
 # Plan: steps 1-3 (app, CI, VM)
 
-Status: **awaiting review**. Nothing below has been built yet.
+Status: **built** (20 December 2026). Steps 1-3 are done and nothing was dropped, including the
+optional metrics and GitLab CI. Not tested: the VM on an Intel computer. The
+[README](../README.md) says how to run it.
 
 - Target: steps 1-3 handed to teammates **before 24 December 2026**
 - Moodle deadline: **10 January 2027** (read from "10/1")
@@ -29,7 +31,7 @@ docs/plan-steps-1-3.md
 userapi/
   pyproject.toml, uv.lock
   alembic.ini, migrations/
-  src/userapi/             main, config, db, models, schemas, service, routes
+  src/userapi/             main, config, db, models, schemas, service, routes, metrics
   test/                    unit, config, connection, api
 iac/
   Vagrantfile
@@ -39,7 +41,8 @@ iac/
 
 ## Contract for teammates
 
-These will not change without telling the team.
+These will not change without telling the team. The [README](../README.md#for-teammates-the-contract)
+holds the full version, with the install command and what to watch for in a container.
 
 | Item | Value |
 |---|---|
