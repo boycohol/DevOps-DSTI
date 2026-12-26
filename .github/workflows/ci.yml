@@ -109,3 +109,54 @@ jobs:
       - name: Validate the Vagrantfile
         if: ${{ !cancelled() }}
         run: vagrant validate --ignore-provider
+
+  image:
+    name: Docker image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Builds the image, then starts the database, the migrations and the application as
+      # docker-compose.yaml describes. Nothing is pushed.
+      - name: Build the image and start it with its database
+        run: docker compose up --build --detach --wait --wait-timeout 180
+      - name: Check Live, Ready and a User round trip
+        run: |
+          curl --fail-with-body --silent --show-error http://127.0.0.1:3000/health/live
+          curl --fail-with-body --silent --show-error http://127.0.0.1:3000/health/ready
+          curl --fail-with-body --silent --show-error -X POST http://127.0.0.1:3000/users \
+            -H 'Content-Type: application/json' \
+            -d '{"username":"ci_user","email":"ci@example.com","firstname":"CI","lastname":"Check"}'
+          curl --fail-with-body --silent --show-error http://127.0.0.1:3000/users/ci_user
+      - name: Check that the image runs unprivileged, without the tests or uv
+        run: >-
+          docker run --rm --entrypoint sh userapi:local -c
+          '[ "$(id -u)" = 10001 ] && [ ! -e /app/test ] && ! command -v uv'
+      - name: Show the logs
+        if: failure()
+        run: docker compose logs
+
+  manifests:
+    name: Kubernetes manifests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The resources exactly as `kubectl apply -k k8s` would send them. No cluster is needed.
+      - name: Put the manifests together
+        run: kubectl kustomize k8s > "$RUNNER_TEMP/k8s.yaml"
+      - name: Check every resource against the Kubernetes schemas
+        run: >-
+          docker run --rm --volume "$RUNNER_TEMP:/manifests:ro"
+          ghcr.io/yannh/kubeconform:v0.7.0@sha256:85dbef6b4b312b99133decc9c6fc9495e9fc5f92293d4ff3b7e1b30f5611823c
+          -strict -summary /manifests/k8s.yaml
