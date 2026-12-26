@@ -1,0 +1,53 @@
+# The User API and its PostgreSQL database, on one machine. From the repository root:
+#   docker compose up --build --detach --wait
+# Then open http://localhost:3000/docs. Stop with `docker compose down`; add --volumes to erase the data.
+name: userapi
+
+# What the migrate and app services share: one image, one database address.
+x-userapi: &userapi
+  # USERAPI_IMAGE runs a pushed image instead, e.g. docker.io/<user>/userapi:0.1.0
+  image: ${USERAPI_IMAGE:-userapi:local}
+  build: ./userapi
+  environment:
+    # Letters and digits only in DB_PASSWORD, or URL-encode it here.
+    DATABASE_URL: postgresql+psycopg://userapi:${DB_PASSWORD:-userapi-dev-only}@db:5432/userapi
+
+services:
+  db:
+    image: postgres:16@sha256:ecbbbb0453093dc78b6b392958709fe7a7c631c1e860f0123ef4938c2c5246ea
+    environment:
+      POSTGRES_USER: userapi
+      # DEVELOPMENT DEFAULT, not a secret, as in the VM. Set DB_PASSWORD to use another.
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-userapi-dev-only}
+      POSTGRES_DB: userapi
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    # Checked over TCP: the temporary server used during setup listens on a socket only.
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "userapi", "-d", "userapi"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+    # No published port: only the application reaches the database.
+
+  # Runs once, then exits. The application starts only if it succeeds.
+  migrate:
+    <<: *userapi
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    <<: *userapi
+    ports:
+      # Bound to localhost: the application has no access control.
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+volumes:
+  db-data:
