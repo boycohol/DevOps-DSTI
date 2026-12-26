@@ -1,0 +1,25 @@
+# The User API and PostgreSQL on Kubernetes. Apply everything with:
+#   kubectl apply -k k8s
+# Remove it with `kubectl delete -k k8s`. The data on the node stays (see postgres-pv.yaml).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Every namespaced resource goes here; the PersistentVolume is cluster-wide.
+namespace: userapi
+
+resources:
+  - namespace.yaml
+  - postgres-secret.yaml
+  - postgres-pv.yaml
+  - postgres-pvc.yaml
+  - postgres-deployment.yaml
+  - postgres-service.yaml
+  - userapi-deployment.yaml
+  - userapi-service.yaml
+
+# The one place that names the application's image. The Deployment says only "userapi".
+images:
+  - name: userapi
+    # The Docker Hub account the image is pushed to. Change it here to run another copy.
+    newName: docker.io/vuvietlinh98/userapi
+    newTag: "0.1.0"

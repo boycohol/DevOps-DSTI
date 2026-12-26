@@ -1,0 +1,101 @@
+# The User API: two Pods behind the userapi Service. Each Pod waits for PostgreSQL and
+# migrates the database before the application starts.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: userapi
+  labels:
+    app.kubernetes.io/name: userapi
+    app.kubernetes.io/part-of: userapi
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: userapi
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: userapi
+        app.kubernetes.io/part-of: userapi
+    spec:
+      # The image's unprivileged user. Kubernetes refuses to start the Pod as root.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # Waits, however long it takes, until PostgreSQL accepts connections: on a first start
+        # its image may still be downloading. "postgres" is the Service in postgres-service.yaml.
+        - name: wait-for-postgres
+          image: postgres:16@sha256:ecbbbb0453093dc78b6b392958709fe7a7c631c1e860f0123ef4938c2c5246ea
+          command:
+            - sh
+            - -c
+            - until pg_isready --quiet -h postgres -p 5432 -U userapi; do echo waiting for postgres; sleep 2; done
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+        # Ready does not check the migrations, so they must finish before the application starts.
+        # Three tries: when two Pods migrate at the same moment, one of them can fail once.
+        - name: migrate
+          image: userapi
+          command:
+            - sh
+            - -c
+            - for attempt in 1 2 3; do alembic upgrade head && exit 0; sleep 3; done; exit 1
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: userapi-db
+                  key: database-url
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+      containers:
+        - name: userapi
+          image: userapi
+          ports:
+            - name: http
+              containerPort: 3000
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: userapi-db
+                  key: database-url
+            - name: PORT
+              value: "3000"
+          # Restarted only if the process stops answering; never because the database is down.
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+          # Taken out of the Service while the database is unreachable.
+          # The Ready check waits up to 3 seconds for the database, so the timeout is longer.
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 5
+          # No CPU limit on purpose: it would only slow requests down. Memory is limited.
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
