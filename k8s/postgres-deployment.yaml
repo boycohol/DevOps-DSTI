@@ -1,0 +1,67 @@
+# PostgreSQL 16, the version used everywhere else, with its data on the persistent volume.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  labels:
+    app.kubernetes.io/name: postgres
+    app.kubernetes.io/part-of: userapi
+spec:
+  replicas: 1
+  # The volume is ReadWriteOnce: the old Pod must stop before the new one starts.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: postgres
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: postgres
+        app.kubernetes.io/part-of: userapi
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16@sha256:ecbbbb0453093dc78b6b392958709fe7a7c631c1e860f0123ef4938c2c5246ea
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              value: userapi
+            - name: POSTGRES_DB
+              value: userapi
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: userapi-db
+                  key: password
+            # A folder inside the volume, so PostgreSQL never finds files it did not make there.
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          # Over TCP: the temporary server used during setup listens on a socket only.
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-h", "127.0.0.1", "-U", "userapi", "-d", "userapi"]
+            periodSeconds: 5
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-h", "127.0.0.1", "-U", "userapi", "-d", "userapi"]
+            # Room for the first start, which creates the database.
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            failureThreshold: 6
+          # No CPU limit on purpose: it would only slow queries down. Memory is limited.
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: postgres-data

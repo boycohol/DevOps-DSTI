@@ -1,0 +1,15 @@
+# PostgreSQL's claim on the volume in postgres-pv.yaml.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-data
+  labels:
+    app.kubernetes.io/part-of: userapi
+spec:
+  storageClassName: manual
+  volumeName: userapi-postgres
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi

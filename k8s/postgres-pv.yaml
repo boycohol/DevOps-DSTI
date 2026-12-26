@@ -1,0 +1,20 @@
+# Storage for PostgreSQL: a folder on the Minikube node. Minikube keeps /data across restarts.
+# Retain: deleting the claim keeps the files. Erase them with:
+#   minikube ssh -- sudo rm -rf /data/userapi-postgres
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: userapi-postgres
+  labels:
+    app.kubernetes.io/part-of: userapi
+spec:
+  # A class no provisioner serves, so only the claim in postgres-pvc.yaml binds here.
+  storageClassName: manual
+  capacity:
+    storage: 1Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  hostPath:
+    path: /data/userapi-postgres
+    type: DirectoryOrCreate
