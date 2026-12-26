@@ -1,0 +1,12 @@
+# Send Docker only what the image needs. Everything else stays out, including the
+# tests, virtual environments, caches, coverage files and any .env file.
+*
+!pyproject.toml
+!uv.lock
+!alembic.ini
+!src/
+!migrations/
+
+# Never bytecode from a local run: the image compiles its own.
+**/__pycache__/
+**/*.py[cod]
